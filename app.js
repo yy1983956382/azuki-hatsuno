@@ -233,6 +233,7 @@ function setWordCorner(entry) {
   const jaNode = document.querySelector('[data-field="wordJa"]');
   if (!wordNode || !phoneticNode || !zhNode || !jaNode) return;
 
+  wordNode.closest(".word-content").scrollTop = 0;
   wordNode.textContent = entry.word || "wordlibrary";
   phoneticNode.textContent = entry.phonetic || "";
   zhNode.textContent = entry.zh || "暂无中文释义";

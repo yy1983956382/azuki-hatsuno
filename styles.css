@@ -91,12 +91,25 @@ body {
   background: rgba(255, 255, 255, 0.48);
 }
 
+.word-content {
+  height: 7.75rem;
+  margin-right: 72px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  overflow-anchor: none;
+}
+
+.word-content:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
 .word-head {
   display: flex;
   align-items: baseline;
-  gap: 0.65rem;
+  gap: 4px 0.65rem;
   min-width: 0;
-  padding-right: 72px;
   flex-wrap: wrap;
 }
 
@@ -104,6 +117,7 @@ body {
   position: absolute;
   top: 11px;
   right: 12px;
+  z-index: 1;
   display: flex;
   gap: 5px;
 }
@@ -168,15 +182,11 @@ body {
 }
 
 .word-meaning {
-  display: -webkit-box;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--muted);
-  overflow: hidden;
   font-size: 0.9rem;
   line-height: 1.55;
-  word-break: break-word;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .word-meaning-ja {
@@ -949,6 +959,8 @@ body.wheel-mode .site-frame {
   .word-corner {
     padding: 12px 14px;
   }
+
+  .word-content { height: 7rem; }
 
   .word-controls {
     top: 9px;
