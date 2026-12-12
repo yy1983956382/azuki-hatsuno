@@ -163,8 +163,8 @@ body {
     "Segoe UI Symbol", "Arial Unicode MS", serif;
   font-size: 0.88rem;
   font-weight: 400;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .word-meaning {
@@ -549,6 +549,11 @@ body.wheel-mode .site-frame {
   transition: transform 4.4s cubic-bezier(0.12, 0.76, 0.16, 1);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .wheel-disc, .word-control { transition: none; }
+}
+
 .wheel-disc::after {
   content: "";
   position: absolute;
@@ -831,6 +836,7 @@ body.wheel-mode .site-frame {
   .city-card {
     aspect-ratio: 4 / 3;
     display: block;
+    min-height: max-content;
     width: 100%;
     max-width: 640px;
     margin-inline: auto;
@@ -876,6 +882,8 @@ body.wheel-mode .site-frame {
   }
 
   .weather-note {
+    word-break: normal;
+    overflow-wrap: anywhere;
     margin-top: 12px;
     padding-top: 10px;
     font-size: 0.92rem;
@@ -1002,8 +1010,11 @@ body.wheel-mode .site-frame {
     aspect-ratio: 1.18 / 1;
   }
 
-  .weather-note {
-    display: none;
+  .tab {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: .9rem;
+    white-space: nowrap;
   }
 
   .clock-wrap {

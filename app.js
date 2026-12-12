@@ -203,27 +203,25 @@ async function loadGitHubFolderImages(folderPath) {
   const apiUrl =
     `https://api.github.com/repos/${githubRepo.owner}/${githubRepo.name}` +
     `/contents/${encodeRepoPath(folderPath)}?ref=${githubRepo.branch}`;
-  const items = await fetchJson(apiUrl, 3500);
+  const items = await fetchJson(apiUrl, 1200, "default");
 
   if (!Array.isArray(items)) return [];
   return items
     .filter((item) => item.type === "file" && imageFilePattern.test(item.name))
     .sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true }))
-    .map((item) => item.download_url || item.path);
+    .map((item) => encodeRepoPath(item.path));
 }
 
 async function setRandomCityPhotos() {
   await Promise.all(
     Object.entries(cityPhotoFolders).map(async ([key, config]) => {
       const card = document.querySelector(`[data-city="${key}"]`);
-      setRandomPhoto(card, config.fallback);
-
-      try {
-        const photos = await loadGitHubFolderImages(config.path);
-        setRandomPhoto(card, photos.length ? photos : config.fallback);
-      } catch {
-        setRandomPhoto(card, config.fallback);
-      }
+      const photos = await loadGitHubFolderImages(config.path).catch(() => []);
+      const choices = photos.length ? photos : config.fallback;
+      const image = new Image();
+      image.onload = () => card.style.setProperty("--city-photo", `url("${image.src}")`);
+      image.onerror = () => setRandomPhoto(card, config.fallback);
+      image.src = choices[Math.floor(Math.random() * choices.length)];
     }),
   );
 }
@@ -295,7 +293,7 @@ function setupWordCornerControls() {
 
 async function loadWordCorner() {
   try {
-    const words = await fetchJson(`wordlibrary.json?time=${Date.now()}`, 5000);
+    const words = await fetchJson("wordlibrary.json", 8000, "no-cache");
     const usableWords = Array.isArray(words)
       ? words.filter((entry) => entry.word && (entry.zh || entry.ja))
       : [];
@@ -342,14 +340,18 @@ function loadSavedWheelOptions() {
   try {
     const saved = JSON.parse(localStorage.getItem(wheelStorageKey) || "[]");
     const options = Array.isArray(saved) ? normalizeWheelOptions(saved) : [];
-    return options.length ? options : defaultWheelOptions;
+    return options.length ? options : [...defaultWheelOptions];
   } catch {
-    return defaultWheelOptions;
+    return [...defaultWheelOptions];
   }
 }
 
 function saveWheelOptions() {
-  localStorage.setItem(wheelStorageKey, JSON.stringify(wheelOptions));
+  try {
+    localStorage.setItem(wheelStorageKey, JSON.stringify(wheelOptions));
+  } catch {
+    // Keep the wheel usable when browser storage is unavailable.
+  }
 }
 
 function buildWheelGradient(options) {
@@ -423,6 +425,7 @@ function renderOptionList() {
     text.className = "option-text";
     text.type = "text";
     text.maxLength = 24;
+    text.disabled = removeButton.disabled = wheelSpinning;
     text.value = option;
     text.placeholder = getFallbackOptionName(index);
     text.setAttribute("aria-label", `编辑${getFallbackOptionName(index)}`);
@@ -434,11 +437,13 @@ function renderOptionList() {
     text.addEventListener("blur", (event) => {
       const nextValue = event.currentTarget.value.trim() || getFallbackOptionName(index);
       wheelOptions[index] = nextValue;
+      text.value = nextValue;
+      removeButton.setAttribute("aria-label", `删除 ${nextValue}`);
       saveWheelOptions();
-      renderWheel();
+      renderWheelVisual();
     });
     text.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") event.currentTarget.blur();
+      if (!event.isComposing && event.key === "Enter") event.currentTarget.blur();
     });
     removeButton.className = "option-remove";
     removeButton.type = "button";
@@ -464,9 +469,13 @@ function renderWheel() {
   if (countNode) countNode.textContent = `${wheelOptions.length} / ${wheelMaxOptions}`;
   if (addButton) addButton.disabled = wheelOptions.length >= wheelMaxOptions || wheelSpinning;
   if (spinButton) spinButton.disabled = !wheelOptions.length || wheelSpinning;
+  document.querySelector(".wheel-center").disabled = spinButton.disabled;
+  document.querySelector('[data-action="resetWheel"]').disabled = wheelSpinning;
+  document.querySelector("#optionInput").disabled = wheelSpinning;
 }
 
 function addWheelOption() {
+  if (wheelSpinning) return;
   const input = document.querySelector("#optionInput");
   const value = input?.value.trim() || getNewOptionName();
   if (wheelOptions.length >= wheelMaxOptions) return;
@@ -488,6 +497,7 @@ function resetWheelOptions() {
   if (wheelSpinning) return;
   wheelOptions = [...defaultWheelOptions];
   wheelRotation = 0;
+  document.querySelector("#optionInput").value = "";
   saveWheelOptions();
   setWheelResult("等待选择");
   renderWheel();
@@ -521,7 +531,7 @@ function spinWheel() {
     wheelSpinning = false;
     setWheelResult(displayOptions[winnerIndex]);
     renderWheel();
-  }, 4500);
+  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 4500);
 }
 
 function setupWheel() {
@@ -533,7 +543,7 @@ function setupWheel() {
   document.querySelector('[data-action="resetWheel"]')?.addEventListener("click", resetWheelOptions);
   document.querySelector(".wheel-center")?.addEventListener("click", spinWheel);
   document.querySelector("#optionInput")?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") addWheelOption();
+    if (!event.isComposing && event.key === "Enter") addWheelOption();
   });
 }
 
@@ -691,8 +701,8 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = weatherRequestTim
   }
 }
 
-async function fetchJson(url, timeoutMs) {
-  const response = await fetchWithTimeout(url, { cache: "no-store" }, timeoutMs);
+async function fetchJson(url, timeoutMs, cache = "no-store") {
+  const response = await fetchWithTimeout(url, { cache }, timeoutMs);
   if (!response.ok) throw new Error(`Request failed: ${url}`);
   return response.json();
 }
@@ -746,7 +756,7 @@ async function fetchJmaAmedasTemp(stationId) {
   const latest = (await fetchText("https://www.jma.go.jp/bosai/amedas/data/latest_time.txt")).trim();
   const timestamp = latest.replace(/\D/g, "").slice(0, 14);
   const data = await fetchJson(`https://www.jma.go.jp/bosai/amedas/data/map/${timestamp}.json`);
-  const temp = Number(data[stationId]?.temp?.[0]);
+  const temp = data[stationId]?.temp?.[0];
   return Number.isFinite(temp) ? temp : null;
 }
 
@@ -791,7 +801,8 @@ async function fetchOpenMeteoWeather(city) {
 
   const data = await fetchJson(url, 3500);
   const code = data.current.weather_code;
-  const temp = Math.round(data.current.temperature_2m);
+  const temp = data.current.temperature_2m;
+  if (!Number.isFinite(temp) || !Number.isFinite(code)) throw new Error("Incomplete weather");
   const summary = weatherText[code] || "天气变化中";
 
   return {
@@ -811,6 +822,7 @@ async function fetchWttrWeather(city) {
     current.lang_zh_cn?.[0]?.value ||
     current.weatherDesc?.[0]?.value;
   const temp = Number(current.temp_C);
+  if (!summary || !String(current.temp_C ?? "").trim() || !Number.isFinite(temp)) throw new Error("Incomplete weather");
 
   return {
     summary: normalizeWttrWeather(summary),
@@ -822,9 +834,10 @@ async function fetchWttrWeather(city) {
 async function fetchWttrTextWeather(city) {
   const location = encodeURIComponent(city.weatherLocation || city.name);
   const text = (await fetchText(`https://wttr.in/${location}?format=%C,%t`, 2500)).trim();
-  const [summaryText, tempText] = text.split(",");
-  const temp = Number((tempText || "").replace(/[^\d.-]/g, ""));
-  const summary = normalizeWttrWeather(summaryText);
+  const match = text.match(/^(.+),\s*([+-]?\d+(?:\.\d+)?)\s*°?C$/i);
+  if (!match) throw new Error("Incomplete weather");
+  const temp = Number(match[2]);
+  const summary = normalizeWttrWeather(match[1]);
 
   if (!summary || !Number.isFinite(temp)) throw new Error("wttr text data unavailable");
 
@@ -891,32 +904,63 @@ async function loadNote() {
   if (!noteBoard || !noteStatus) return;
 
   try {
-    const response = await fetch(`note.txt?time=${Date.now()}`, {
-      cache: "no-store",
-    });
-    if (!response.ok) throw new Error("Note request failed");
-
-    const text = (await response.text()).trim();
+    const text = (await fetchText(`note.txt?time=${Date.now()}`, 8000)).trim();
+    if (text === lastNote) {
+      noteStatus.textContent = lastNoteStatus;
+      return;
+    }
+    lastNote = text;
     noteBoard.textContent = text || "note.txt 现在还是空的。";
-    noteStatus.textContent = `已更新 ${new Date().toLocaleTimeString("zh-CN", {
+    noteStatus.textContent = lastNoteStatus = `已更新 ${new Date().toLocaleTimeString("zh-CN", {
       hour12: false,
     })}`;
   } catch {
-    noteBoard.textContent =
-      "暂时无法读取 note.txt。请通过本地网站服务打开页面，而不是直接双击 index.html。";
-    noteStatus.textContent = "读取失败";
+    if (lastNote === undefined) noteBoard.textContent = "暂时无法读取留言，稍后将自动重试。";
+    noteStatus.textContent = lastNote === undefined ? "读取失败" : "离线，显示上次留言";
   }
 }
 
-setRandomCityPhotos();
+let lastNote;
+let lastNoteStatus;
+let photosStarted = false;
+let weatherDue = 0;
+let noteDue = 0;
+let weatherPending = false;
+let notePending = false;
+
+function refreshHome() {
+  if (document.hidden || location.hash === "#wheel") return;
+  updateTime();
+  if (!photosStarted) {
+    photosStarted = true;
+    setRandomCityPhotos();
+  }
+  const now = Date.now();
+  if (!weatherPending && now >= weatherDue) {
+    weatherPending = true;
+    weatherDue = now + 600000;
+    loadWeather().finally(() => { weatherPending = false; });
+  }
+  if (!notePending && now >= noteDue) {
+    notePending = true;
+    noteDue = now + (location.hash === "#notice" ? 3000 : 30000);
+    loadNote().finally(() => { notePending = false; });
+  }
+}
+
+function resumeHome() {
+  noteDue = 0;
+  refreshHome();
+}
+
 setupWordCornerControls();
 loadWordCorner();
 setupWheel();
 updatePageMode();
-updateTime();
-loadWeather();
-loadNote();
-window.addEventListener("hashchange", updatePageMode);
-setInterval(updateTime, 1000);
-setInterval(loadWeather, 10 * 60 * 1000);
-setInterval(loadNote, 3000);
+refreshHome();
+window.addEventListener("hashchange", () => {
+  updatePageMode();
+  resumeHome();
+});
+document.addEventListener("visibilitychange", resumeHome);
+setInterval(refreshHome, 1000);
