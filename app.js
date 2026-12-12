@@ -250,6 +250,12 @@ function showWordAtHistoryIndex() {
   const libraryIndex = wordHistory[wordHistoryIndex];
   const entry = wordLibrary[libraryIndex];
   if (entry) setWordCorner(entry);
+  if (wordHistory.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll(".word-head, .word-meaning").forEach(node => {
+      node.animate?.([{ opacity: 0.45, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }],
+        { duration: 180, easing: "ease-out" });
+    });
+  }
   updateWordControls();
 }
 
@@ -430,6 +436,7 @@ function renderOptionList() {
     text.placeholder = getFallbackOptionName(index);
     text.setAttribute("aria-label", `编辑${getFallbackOptionName(index)}`);
     text.addEventListener("input", (event) => {
+      setWheelResult("等待选择");
       wheelOptions[index] = event.currentTarget.value;
       if (event.currentTarget.value.trim()) saveWheelOptions();
       renderWheelVisual();
@@ -480,6 +487,7 @@ function addWheelOption() {
   const value = input?.value.trim() || getNewOptionName();
   if (wheelOptions.length >= wheelMaxOptions) return;
 
+  setWheelResult("等待选择");
   wheelOptions = normalizeWheelOptions([...wheelOptions, value]);
   if (input) input.value = "";
   saveWheelOptions();
@@ -488,6 +496,7 @@ function addWheelOption() {
 
 function removeWheelOption(index) {
   if (wheelSpinning) return;
+  setWheelResult("等待选择");
   wheelOptions = wheelOptions.filter((_, optionIndex) => optionIndex !== index);
   saveWheelOptions();
   renderWheel();
@@ -501,6 +510,8 @@ function resetWheelOptions() {
   saveWheelOptions();
   setWheelResult("等待选择");
   renderWheel();
+  // Cancel the reverse transition back to zero on reset.
+  document.querySelector("#choiceWheel").getAnimations().forEach(animation => animation.cancel());
 }
 
 function setWheelResult(text) {

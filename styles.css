@@ -535,7 +535,7 @@ body.wheel-mode .site-frame {
 .wheel-disc {
   position: absolute;
   inset: 0;
-  --label-radius: clamp(74px, 28vw, 170px);
+  --label-radius: 104%; /* Relative to the label height along each radius. */
   border: 1px solid rgba(31, 37, 40, 0.08);
   border-radius: 50%;
   background:
@@ -568,17 +568,17 @@ body.wheel-mode .site-frame {
   left: 50%;
   top: 50%;
   z-index: 1;
-  display: grid;
-  place-items: center;
+  display: block;
   width: 1.5em;
-  max-height: 34%;
+  height: 29%;
+  text-overflow: ellipsis;
   padding: 3px 0;
   color: rgba(31, 37, 40, 0.8);
   overflow: hidden;
   font-size: clamp(0.78rem, 1.35vw, 0.98rem);
   font-weight: 700;
   line-height: 1.08;
-  letter-spacing: 0.03em;
+  letter-spacing: 0;
   text-align: center;
   transform: var(--label-transform);
   transform-origin: center;
@@ -604,6 +604,8 @@ body.wheel-mode .site-frame {
   z-index: 3;
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 3%;
   width: 28%;
   aspect-ratio: 1;
   border: 1px solid rgba(31, 37, 40, 0.12);
@@ -618,6 +620,14 @@ body.wheel-mode .site-frame {
   appearance: none;
 }
 
+.wheel-center span {
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wheel-center:focus-visible {
   outline: 3px solid rgba(49, 111, 158, 0.45);
   outline-offset: 4px;
@@ -626,7 +636,9 @@ body.wheel-mode .site-frame {
 .wheel-result {
   display: grid;
   gap: 6px;
-  min-width: min(100%, 360px);
+  width: min(100%, 360px);
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 14px 18px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -790,6 +802,12 @@ body.wheel-mode .site-frame {
 .option-remove:hover {
   color: var(--red);
   background: rgba(164, 61, 61, 0.09);
+}
+
+@media (min-width: 841px) and (max-width: 980px) {
+  .city-card { padding: 20px; gap: 12px; }
+  .clock { width: min(65%, 190px); }
+  .weather-note { margin-top: 14px; padding-top: 12px; }
 }
 
 @media (max-width: 840px) {
